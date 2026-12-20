@@ -1,0 +1,1 @@
+"""Ovoz (STT/TTS) provayderlari."""

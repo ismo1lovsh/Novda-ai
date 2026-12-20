@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Novda AI — Yandex xarita</title>
+<script>window.NOVDA_MAP = __NOVDA_CFG__;</script>
+<link rel="stylesheet" href="/static/near.css">
+<script src="/static/near.js"></script>
+<style>
+  html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; }
+  body { font-family: "Noto Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #FBF8F1; color: #1F2A3C;
+         -webkit-tap-highlight-color: transparent; }
+  body.dark { background: #141A20; color: #EDE7DA; }
+  #map { position: absolute; inset: 0; }
+  .load { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; gap: 8px;
+          font-size: 13px; color: #5B6677; background: #FBF8F1; }
+  body.dark .load { background: #141A20; color: #A9B2BD; }
+  .load i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #1FA3A3; border-top-color: transparent; animation: sp 0.9s linear infinite; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  /* belgilar (legend) — yuqori chapda; pastki burchaklar Yandex logotipi, «Открыть в Яндекс Картах» va mualliflik yozuvi uchun */
+  .lg { position: absolute; left: 8px; top: 8px; z-index: 7; background: rgba(255,255,255,.96); border-radius: 10px; padding: 6px 10px;
+        font-size: 12px; line-height: 1.6; box-shadow: 0 1px 6px rgba(20,30,50,.18); max-width: 240px; }
+  body.dark .lg { background: rgba(28,36,44,.95); color: #EDE7DA; }
+  .lg .tt { font-weight: 600; cursor: pointer; user-select: none; }
+  .lg .bd { display: none; margin-top: 2px; }
+  .lg.open .bd { display: block; }
+  .lg .row { display: flex; align-items: center; gap: 6px; }
+  .lg .sw { width: 12px; height: 12px; border-radius: 3px; flex: 0 0 auto; }
+  .lg .mut { color: #667080; font-size: 11px; line-height: 1.35; margin-top: 2px; }
+  .lg a { color: inherit; }
+  body.dark .lg .mut { color: #A9B2BD; }
+  .ph { width: 12px; height: 12px; border-radius: 50%; box-sizing: border-box; display: inline-block; }
+  .ph.uy { background: #11706F; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(10,40,40,.35); }
+  .ph.kc { background: #4FC1BE; border: 2px solid #11706F; }
+  .ph.mfy { background: rgba(255,255,255,.92); border: 2px dashed #1FA3A3; }
+  .hm { width: 15px; height: 15px; border-radius: 4px; background: #C8643B; color: #fff; border: 2px solid #fff; box-sizing: border-box;
+        font: 700 11px/11px sans-serif; text-align: center; display: inline-block; }
+  /* ma'lumot kartochkasi */
+  .info { position: absolute; left: 8px; right: 52px; top: 8px; z-index: 12; display: none; background: #fff; border-radius: 12px;
+          padding: 9px 30px 10px 12px; font-size: 13px; line-height: 1.4; box-shadow: 0 3px 14px rgba(20,30,50,.24); max-width: 420px; }
+  body.dark .info { background: #1C242C; color: #EDE7DA; }
+  .info b { font-weight: 600; font-size: 14px; }
+  .info .mut { color: #5B6677; font-size: 12px; }
+  body.dark .info .mut { color: #A9B2BD; }
+  .info .x { position: absolute; right: 6px; top: 4px; width: 24px; height: 24px; border: 0; background: none; font-size: 18px; color: #8A94A3; cursor: pointer; }
+  .info .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+  .info .acts button { border: 0; border-radius: 8px; padding: 6px 10px; font: 600 12.5px/1.2 system-ui, sans-serif; cursor: pointer; background: #11706F; color: #fff; }
+  .info .acts button.soft { background: #E3F2EF; color: #11706F; }
+  .tag { display: inline-block; padding: 0 6px; border-radius: 6px; font-size: 11.5px; font-weight: 600; background: #E3F2EF; color: #11706F; }
+  .tag.mfy { background: #FFF3D6; color: #7A5A00; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="load" class="load"><i></i><span id="loadT">…</span></div>
+<div id="lg" class="lg"></div>
+<div id="info" class="info"></div>
+<script>
+(function () {
+  "use strict";
+  // Yandex JS API 2.1 (2D). 3.0 kaliti ochilmaganda ishlatiladi; 3.0 ishlasa /map o'zi 3D sahifani beradi.
+  var CFG = window.NOVDA_MAP || {};
+  var qs = new URLSearchParams(location.search);
+  var LANG = qs.get("lang") === "ru" ? "ru" : "uz";
+  var API = qs.get("api") || "";
+  if (qs.get("theme") === "dark") document.body.classList.add("dark");
+  var DEG = Math.PI / 180;
+
+  var T = {
+    uz: { load: "Yandex xaritasi yuklanmoqda…", lg: "Belgilar", sel: "Tanlangan joy", rr: "Doiralar: 500 m va 1 km",
+          byPrec: "Dorixonalar (manzil aniqligi):", h: "Shifoxona, klinika", d: "Tuman zichligi:",
+          low: "kam", avg: "o'rtacha", high: "zich", per: "10 ming aholiga", prec: "Aniqlik",
+          p: { "uy": "uy", "ko'cha": "ko'cha", "MFY": "MFY", "tuman": "tuman" },
+          tumanNote: "«Tuman» aniqligidagi dorixonalar xaritada yo'q: aniq joyi noma'lum.",
+          from: "Tanlangan joydan", ask: "Shu joy haqida so'rash", pano: "Ko'chadan ko'rish", osm: "Nuqtalar: ro'yxat + © OpenStreetMap",
+          k: { hospital: "shifoxona", clinic: "klinika", doctors: "shifokor qabuli", polyclinic: "poliklinika" }, m: "m", km: "km",
+          fromMe: "Sizdan", me: "Siz turgan joy", meNote: "Joylashuvingiz faqat shu qidiruv uchun ishlatildi: saqlanmaydi, AI'ga yuborilmaydi.",
+          approx: "Taxminiy joylashuv (mahalla markazi) — sanoqqa qo'shilmagan" },
+    ru: { load: "Яндекс Карта загружается…", lg: "Обозначения", sel: "Выбранное место", rr: "Круги: 500 м и 1 км",
+          byPrec: "Аптеки (точность адреса):", h: "Больница, клиника", d: "Плотность по району:",
+          low: "мало", avg: "средне", high: "плотно", per: "на 10 тыс. жителей", prec: "Точность",
+          p: { "uy": "дом", "ko'cha": "улица", "MFY": "махалля", "tuman": "район" },
+          tumanNote: "Аптеки с точностью «район» на карте не показаны: точное место неизвестно.",
+          from: "От выбранного места", ask: "Спросить об этом месте", pano: "Посмотреть с улицы", osm: "Точки: реестр + © OpenStreetMap",
+          k: { hospital: "больница", clinic: "клиника", doctors: "приём врача", polyclinic: "поликлиника" }, m: "м", km: "км",
+          fromMe: "От вас", me: "Вы здесь", meNote: "Ваше местоположение использовано только для этого поиска: не сохраняется и не передаётся ИИ.",
+          approx: "Примерное место (центр махалли) — не входит в подсчёт" }
+  }[LANG];
+  document.getElementById("loadT").textContent = T.load;
+  var COLORS = { low: "#1FA3A3", avg: "#E3A72F", high: "#C8643B", na: "#C9C1B0" };
+
+  function send(msg) {
+    var s = JSON.stringify(msg);
+    if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) window.ReactNativeWebView.postMessage(s);
+    else if (window.parent && window.parent !== window) window.parent.postMessage({ novda: true, payload: msg }, "*");
+  }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function fmt(n, d) {
+    if (n == null || isNaN(n)) return "—";
+    var p = Number(n).toFixed(d || 0).split(".");
+    p[0] = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+    return p.join(",");
+  }
+  function hav(a, b, c, d) {
+    var R = 6371000, x = (c - a) * DEG, y = (d - b) * DEG;
+    var h = Math.sin(x / 2) * Math.sin(x / 2) + Math.cos(a * DEG) * Math.cos(c * DEG) * Math.sin(y / 2) * Math.sin(y / 2);
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+  function fmtDist(m) { return m < 1000 ? Math.round(m / 10) * 10 + " " + T.m : fmt(m / 1000, 1) + " " + T.km; }
+  function level(per, reg) {
+    if (per == null || reg == null || !reg) return "na";
+    var r = per / reg;
+    return r < 0.85 ? "low" : r > 1.15 ? "high" : "avg";
+  }
+  function svgUri(svg) { return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); }
+
+  var LEAF = '<svg xmlns="http://www.w3.org/2000/svg" width="56" height="74" viewBox="0 0 44 58">' +
+    '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1FA3A3"/><stop offset="1" stop-color="#1E4D8C"/></linearGradient></defs>' +
+    '<ellipse cx="22" cy="53.5" rx="8" ry="2.6" fill="#1F2A3C" opacity=".22"/>' +
+    '<g transform="translate(22 51) rotate(-24) translate(-30 -46)">' +
+    '<path d="M30 46 C 26 34, 30 18, 50 10 C 52 20, 50 28, 44 33 C 47 33, 49 35, 50 37 C 44 42, 36 45, 30 46 Z" fill="url(#g)" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/>' +
+    '<path d="M31 44 C 35 36, 40 27, 47 15" stroke="#FBF8F1" stroke-width="1.8" fill="none" stroke-linecap="round"/>' +
+    '<path d="M36 37 C 39 37, 41 35, 40.5 33 M 40 30 C 42.5 30, 44 28.5, 43.5 26.5" stroke="#FBF8F1" stroke-width="1.4" fill="none" stroke-linecap="round"/>' +
+    '</g><circle cx="22" cy="53" r="3.2" fill="#E3A72F" stroke="#fff" stroke-width="1.6"/></svg>';
+  var ICON = {
+    "uy": svgUri('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><circle cx="8" cy="8" r="6" fill="#11706F" stroke="#fff" stroke-width="2"/></svg>'),
+    "ko'cha": svgUri('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><circle cx="8" cy="8" r="5.5" fill="#4FC1BE" stroke="#11706F" stroke-width="2"/></svg>'),
+    "MFY": svgUri('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><circle cx="8" cy="8" r="5.5" fill="#fff" fill-opacity=".92" stroke="#1FA3A3" stroke-width="2" stroke-dasharray="3 2"/></svg>'),
+    h: svgUri('<svg xmlns="http://www.w3.org/2000/svg" width="17" height="17"><rect x="1" y="1" width="15" height="15" rx="4" fill="#C8643B" stroke="#fff" stroke-width="2"/><path d="M8.5 5v7M5 8.5h7" stroke="#fff" stroke-width="2.2"/></svg>')
+  };
+
+  // ---------------- zaxira: 2.1 ham ochilmasa — oddiy (Leaflet) xarita
+  var fellBack = false;
+  function fallback(reason) {
+    if (fellBack) return;
+    fellBack = true;
+    var q = new URLSearchParams(location.search);
+    q.set("engine", "leaflet"); q.set("reason", reason);
+    location.replace(location.pathname + "?" + q.toString() + location.hash);
+  }
+  if (!CFG.key) { fallback("nokey"); return; }
+  var bootTimer = setTimeout(function () { fallback("load"); }, 15000);
+  var sc = document.createElement("script");
+  sc.src = "https://api-maps.yandex.ru/2.1/?apikey=" + encodeURIComponent(CFG.key) + "&lang=" + encodeURIComponent(CFG.lang || "ru_RU") + "&coordorder=longlat";
+  sc.onerror = function () { clearTimeout(bootTimer); fallback("load"); };
+  sc.onload = function () {
+    if (!window.ymaps) { clearTimeout(bootTimer); fallback("load"); return; }
+    window.ymaps.ready(function () {
+      clearTimeout(bootTimer);
+      try { init(); } catch (e) { console.warn("Novda map21 init", e); fallback("load"); }
+    }, function () { clearTimeout(bootTimer); fallback("load"); });
+  };
+  document.head.appendChild(sc);
+
+  var ym, map, districts, pick, pickObjs = [], phOM, hOM, phSeen = {}, hSeen = {}, phById = {}, hById = {}, lastKey = "", loadTimer = null;
+  // «Mening yonimda» rejimi: nuqta URL'ning #p= qismida (serverga yuborilmaydi)
+  var NEAR = window.NovdaNear ? window.NovdaNear.parse(location.hash) : null;
+  var REDUCE = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  var userMoved = false, lastView = null, flyTimer = null, nearShown = 0;
+
+  function init() {
+    ym = window.ymaps;
+    var qLat = Number(qs.get("lat")), qLon = Number(qs.get("lon")), c0 = [64.5, 41.3], z0 = 6;
+    if (NEAR) { c0 = [NEAR.lon, NEAR.lat]; z0 = fitZoom(NEAR.lat); }
+    else if (qs.get("lat") && qs.get("lon") && isFinite(qLat) && isFinite(qLon)) { c0 = [qLon, qLat]; z0 = Math.max(9, Math.round(fitZoom(qLat) - 3)); }
+    map = new ym.Map("map", { center: c0, zoom: z0, controls: [] },
+                     { suppressMapOpenBlock: false, yandexMapDisablePoiInteractivity: true, autoFitToViewport: "always", avoidFractionalZoom: false });
+    map.controls.add("zoomControl", { size: "small", float: "none", position: { right: 10, top: 70 } });
+    map.controls.add("typeSelector", { size: "small", float: "none", position: { right: 10, top: 10 } });
+    districts = new ym.GeoObjectCollection();
+    map.geoObjects.add(districts);
+
+    phOM = new ym.ObjectManager({ clusterize: true, gridSize: 48, clusterDisableClickZoom: false });
+    phOM.objects.options.set({ hasBalloon: false, iconLayout: "default#image", iconImageSize: [16, 16], iconImageOffset: [-8, -8] });
+    phOM.clusters.options.set({ preset: "islands#invertedDarkGreenClusterIcons", hasBalloon: false });
+    phOM.objects.events.add("click", function (e) { var p = phById[e.get("objectId")]; if (p) showPharmacy(p); });
+    hOM = new ym.ObjectManager({ clusterize: true, gridSize: 48, clusterDisableClickZoom: false });
+    hOM.objects.options.set({ hasBalloon: false, iconLayout: "default#image", iconImageHref: ICON.h, iconImageSize: [17, 17], iconImageOffset: [-8, -8] });
+    hOM.clusters.options.set({ preset: "islands#invertedOrangeClusterIcons", hasBalloon: false });
+    hOM.objects.events.add("click", function (e) { var h = hById[e.get("objectId")]; if (h) showHealth(h); });
+    map.geoObjects.add(hOM); map.geoObjects.add(phOM);
+
+    map.events.add("click", function (e) { if (NEAR) return; var c = e.get("coords"); selectPoint(c[1], c[0], null, false, true); });
+    map.events.add("boundschange", scheduleLoad);
+    buildLegend();
+    ["pointerdown", "wheel", "touchstart"].forEach(function (ev) {
+      document.getElementById("map").addEventListener(ev, function () { userMoved = true; clearTimeout(flyTimer); }, { passive: true });
+    });
+    // xarita yashirin/0 o'lchamli joyda yaratilgan bo'lsa yoki oyna o'zgarsa — foydalanuvchi surmagan bo'lsa, qayta moslaymiz
+    window.addEventListener("resize", function () {
+      if (!lastView || userMoved) return;
+      clearTimeout(init._rt); init._rt = setTimeout(function () { applyView(lastView, false); }, 150);
+    });
+    window.novdaView = function () {
+      var c = map.getCenter();
+      return { engine: "2.1", center: [+c[0].toFixed(5), +c[1].toFixed(5)], zoom: map.getZoom(), size: map.container.getSize(),
+               pick: pick ? [pick.lat, pick.lon] : null, near: !!NEAR, shown: nearShown };
+    };
+
+    var did = qs.get("district_id"), lat = qs.get("lat"), lon = qs.get("lon"), region = qs.get("region");
+    var first = NEAR ? startNear() : (did || (lat && lon)) ? loadDistrict(did, lat ? Number(lat) : null, lon ? Number(lon) : null) : loadRegion(region);
+    Promise.resolve(first).catch(function () {}).then(function () { document.getElementById("load").style.display = "none"; });
+    send({ type: "engine", engine: "yandex", version: "2.1" });
+    send({ type: "ready" });
+  }
+
+  function buildLegend() {
+    var lg = document.getElementById("lg");
+    lg.innerHTML = '<div class="tt">' + esc(T.lg) + ' <span class="ar">▸</span></div><div class="bd">' +
+      '<div class="row"><img src="' + svgUri(LEAF) + '" width="12" height="16" alt="">' + esc(T.sel) + "</div>" +
+      '<div class="row"><span class="sw" style="border:2px solid #11706F;border-radius:50%;background:rgba(31,163,163,.15)"></span>' + esc(T.rr) + "</div>" +
+      '<div style="margin-top:3px">' + esc(T.byPrec) + "</div>" +
+      '<div class="row"><span class="ph uy"></span>' + esc(T.p["uy"]) + ' <span class="ph kc" style="margin-left:6px"></span>' + esc(T.p["ko'cha"]) +
+      ' <span class="ph mfy" style="margin-left:6px"></span>' + esc(T.p["MFY"]) + "</div>" +
+      '<div class="mut">' + esc(T.tumanNote) + "</div>" +
+      '<div class="row" style="margin-top:3px"><span class="hm">+</span>' + esc(T.h) + "</div>" +
+      '<div style="margin-top:3px">' + esc(T.d) + "</div>" +
+      '<div class="row"><span class="sw" style="background:' + COLORS.low + '"></span>' + esc(T.low) +
+      ' <span class="sw" style="margin-left:6px;background:' + COLORS.avg + '"></span>' + esc(T.avg) +
+      ' <span class="sw" style="margin-left:6px;background:' + COLORS.high + '"></span>' + esc(T.high) + "</div>" +
+      '<div class="mut" style="margin-top:4px"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">' + esc(T.osm) + "</a></div></div>";
+    var open = window.innerWidth >= 640 && window.innerHeight >= 420;
+    function render() { lg.classList.toggle("open", open); lg.querySelector(".ar").textContent = open ? "▾" : "▸"; }
+    render();
+    lg.querySelector(".tt").onclick = function (e) { e.stopPropagation(); open = !open; render(); };
+  }
+
+  // ---------------- ma'lumot kartochkasi
+  function showInfo(html, acts) {
+    var box = document.getElementById("info");
+    box.innerHTML = '<button class="x" aria-label="close">×</button>' + html + '<div class="acts"></div>';
+    var row = box.querySelector(".acts");
+    (acts || []).forEach(function (a) {
+      var b = document.createElement("button");
+      b.className = a.soft ? "soft" : ""; b.textContent = a.label;
+      b.addEventListener("click", function (e) { e.stopPropagation(); a.fn(); });
+      row.appendChild(b);
+    });
+    box.querySelector(".x").onclick = function (e) { e.stopPropagation(); box.style.display = "none"; };
+    box.style.display = "block";
+  }
+  function distLine(lat, lon) {
+    if (!pick) return "";
+    return '<div class="mut">' + esc(NEAR ? T.fromMe : T.from) + ": <b style='font-size:12.5px'>" + fmtDist(hav(pick.lat, pick.lon, lat, lon)) + "</b></div>";
+  }
+  function panoAct(lat, lon, name) {
+    return { label: T.pano, soft: true, fn: function () { send({ type: "pano", lat: lat, lon: lon, name: name || null }); } };
+  }
+  function showPharmacy(p) {
+    showInfo("<b>" + esc(p.name) + "</b>" + (p.address ? '<div class="mut">' + esc(p.address) + "</div>" : "") +
+      '<div style="margin-top:3px">' + esc(T.prec) + ': <span class="' + (p.precision === "MFY" ? "tag mfy" : "tag") + '">' + esc(T.p[p.precision] || p.precision) + "</span></div>" +
+      (NEAR && p.precision === "MFY" ? '<div class="mut">' + esc(T.approx) + "</div>" : "") +
+      distLine(p.lat, p.lon), [panoAct(p.lat, p.lon, p.name)]);
+  }
+  function showHealth(h) {
+    var kind = T.k[h.kind] || h.kind;
+    showInfo("<b>" + esc(h.name || kind) + "</b><div class='mut'>" + esc(kind) + " · OSM</div>" + distLine(h.lat, h.lon), [panoAct(h.lat, h.lon, h.name || kind)]);
+  }
+  function showPick() {
+    if (!pick) return;
+    var d = pick.district;
+    showInfo((d ? "<b>" + esc(d.name) + "</b> — " + fmt(d.per_10k, 2) + " " + esc(T.per) + "<br>" : "<b>" + esc(T.sel) + "</b><br>") +
+      '<span class="mut">' + esc(T.rr) + "</span>",
+      [{ label: T.ask, fn: function () { send({ type: "ask", lat: pick.lat, lon: pick.lon, district: d ? d.name : null }); } },
+       panoAct(pick.lat, pick.lon, d ? d.name : null)]);
+  }
+
+  // ---------------- tanlangan joy: 500 m / 1 km doiralar va Novda bargi
+  /** 1 km doira chetlari bilan to'liq sig'adigan masshtab (kasr zoom ruxsat etilgan — avoidFractionalZoom: false). */
+  function fitZoom(lat) {
+    var W = Math.max(150, window.innerWidth - 20), H = Math.max(120, window.innerHeight - 20);
+    var need = 2 * 1000 * 1.12;
+    var z = Math.log(156543.03 * Math.cos(lat * DEG) / Math.max(need / W, need / H)) / Math.LN2;
+    return Math.max(12, Math.min(17, Math.round(z * 10) / 10));
+  }
+  function pointZoom(lat) { return fitZoom(lat); }
+  /** Ko'rinishni qo'llash: {kind:"point", lat, lon} yoki {kind:"bounds", b}. */
+  function applyView(v, animate) {
+    lastView = v;
+    if (v.kind === "point") {
+      if (animate) { map.setCenter([v.lon, v.lat]); stepZoom(fitZoom(v.lat)); }
+      else map.setCenter([v.lon, v.lat], fitZoom(v.lat));
+    }
+    else if (v.kind === "bounds") {
+      var b = v.b;
+      map.setBounds([[b[0], b[1]], [b[2], b[3]]], { checkZoomRange: true, zoomMargin: 12, duration: animate ? 1200 : 0, timingFunction: "ease-in-out" });
+    }
+  }
+  /** 2.1 animatsiyada qatlamlarni cho'zadi: bir yo'la 3 pog'ona — belgilar 8 marta kattalashib ketadi.
+      Shuning uchun har pog'ona alohida (eng ko'pi 2 marta), ketma-ket va silliq. */
+  function stepZoom(target) {
+    (function step() {
+      if (userMoved) return;
+      var cur = map.getZoom();
+      if (Math.abs(target - cur) < 0.05) return;
+      var next = target > cur ? Math.min(target, Math.floor(cur + 1e-6) + 1) : Math.max(target, Math.ceil(cur - 1e-6) - 1);
+      map.setZoom(next, { duration: 430, checkZoomRange: false }).then(step, function () {});
+    })();
+  }
+  /** Avval biroz uzoqdan, keyin nuqtaga silliq yaqinlashish (fly-to); oxirida 1 km doira to'liq ko'rinadi. */
+  function flyToPoint(lat, lon) {
+    var v = { kind: "point", lat: lat, lon: lon };
+    clearTimeout(flyTimer);
+    if (REDUCE) { applyView(v, false); return; }
+    lastView = v;
+    map.setCenter([lon, lat], Math.max(9, Math.round(fitZoom(lat) - 3)));
+    flyTimer = setTimeout(function () { if (!userMoved) applyView(v, true); }, 350);
+  }
+  function flyToBounds(b) {
+    var v = { kind: "bounds", b: b };
+    clearTimeout(flyTimer);
+    if (REDUCE) { applyView(v, false); return; }
+    lastView = v;
+    var cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2, w = (b[2] - b[0]) * 2.2, h = (b[3] - b[1]) * 2.2;
+    map.setBounds([[cx - w, cy - h], [cx + w, cy + h]], { checkZoomRange: true });
+    flyTimer = setTimeout(function () { if (!userMoved) applyView(v, true); }, 300);
+  }
+  function selectPoint(lat, lon, district, fly, byUser) {
+    pick = { lat: lat, lon: lon, district: district || null };
+    pickObjs.forEach(function (o) { map.geoObjects.remove(o); });
+    pickObjs = [
+      new ym.Circle([[lon, lat], 1000], {}, { fillColor: "#1E4D8C", fillOpacity: 0.05, strokeColor: "#1E4D8C", strokeWidth: 2, strokeStyle: "dash",
+                                              interactivityModel: "default#transparent", zIndex: 200 }),
+      new ym.Circle([[lon, lat], 500], {}, { fillColor: "#1FA3A3", fillOpacity: 0.13, strokeColor: "#11706F", strokeWidth: 2.6,
+                                             interactivityModel: "default#transparent", zIndex: 210 }),
+      new ym.Placemark([lon, lat], { hintContent: T.sel }, { iconLayout: "default#image", iconImageHref: svgUri(LEAF), iconImageSize: [56, 74],
+                                                             iconImageOffset: [-28, -67], zIndex: 1000, hasBalloon: false })
+    ];
+    pickObjs[2].events.add("click", function () { showPick(); });
+    pickObjs.forEach(function (o) { map.geoObjects.add(o); });
+    if (fly) map.setCenter([lon, lat], pointZoom(lat), { duration: 500 });
+    if (byUser) showPick();
+    send({ type: "point", lat: lat, lon: lon, district_id: district ? district.district_id : null });
+  }
+
+  // ---------------- tumanlar
+  function drawDistricts(fc, faint) {
+    districts.removeAll();
+    (fc.features || []).forEach(function (f) {
+      var p = f.properties || {}, g = f.geometry, lv = level(p.per_10k, p.region_per_10k);
+      if (!g) return;
+      var main = p.main === true, nb = p.main === false;
+      var opts = { fillColor: COLORS[lv], fillOpacity: faint ? (main ? 0.06 : 0.05) : (main ? 0.26 : 0.2),
+                   strokeColor: main ? "#1E4D8C" : "#4A6E9C", strokeWidth: main ? 3 : nb ? 1.4 : 1, strokeStyle: nb ? "dash" : "solid", zIndex: 100 };
+      var hint = esc(p.name) + ": " + fmt(p.per_10k, 2) + " " + esc(T.per);
+      var polys = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [];
+      polys.forEach(function (rings) {
+        var o = new ym.Polygon(rings, { hintContent: hint }, opts);
+        o.events.add("click", function (e) { var c = e.get("coords"); selectPoint(c[1], c[0], p, false, true); });
+        districts.add(o);
+      });
+      if (g.type === "Point") {
+        var c = new ym.Circle([g.coordinates, main ? 900 : 600], { hintContent: hint }, opts);
+        c.events.add("click", function () { selectPoint(g.coordinates[1], g.coordinates[0], p, true, true); });
+        districts.add(c);
+      }
+    });
+  }
+  function bboxOf(fc) {
+    var b = [180, 90, -180, -90];
+    function walk(c) {
+      if (typeof c[0] === "number") { b[0] = Math.min(b[0], c[0]); b[1] = Math.min(b[1], c[1]); b[2] = Math.max(b[2], c[0]); b[3] = Math.max(b[3], c[1]); }
+      else c.forEach(walk);
+    }
+    (fc.features || []).forEach(function (f) { if (f.geometry) walk(f.geometry.coordinates); });
+    return b[0] <= b[2] ? b : null;
+  }
+  function fitBox(b) { map.setBounds([[b[0], b[1]], [b[2], b[3]]], { checkZoomRange: true, zoomMargin: 12 }); }
+
+  function showMap(m) {
+    var hasPoint = !!(m.marker && m.marker.length === 2);
+    var fc = m.districts || { features: [] };
+    drawDistricts(fc, hasPoint);
+    var mainP = null;
+    (fc.features || []).forEach(function (f) { if (f.properties && f.properties.main) mainP = f.properties; });
+    if (hasPoint) {
+      selectPoint(m.marker[0], m.marker[1], mainP, false, false);
+      flyToPoint(m.marker[0], m.marker[1]);
+    } else if (m.bbox && m.bbox.length === 4) flyToBounds(m.bbox);
+    else if (m.center) map.setCenter([m.center[1], m.center[0]], 12);
+    lastKey = ""; scheduleLoad();
+  }
+  function loadDistrict(did, lat, lon) {
+    var u = API + "/api/location/district?" + (did ? "district_id=" + encodeURIComponent(did) : "") +
+      (lat != null ? "&lat=" + lat + "&lon=" + lon : "");
+    return fetch(u).then(function (r) { return r.json(); }).then(function (d) { if (d.map) showMap(d.map); });
+  }
+  function loadRegion(region) {
+    return fetch(API + "/api/map/districts" + (region ? "?region=" + encodeURIComponent(region) : ""))
+      .then(function (r) { return r.json(); })
+      .then(function (fc) {
+        var reg = {};
+        fc.features.forEach(function (f) { var p = f.properties; (reg[p.region] = reg[p.region] || []).push(p); });
+        Object.keys(reg).forEach(function (k) {
+          var arr = reg[k], s = 0, n = 0;
+          arr.forEach(function (p) { if (p.per_10k != null) { s += p.per_10k; n++; } });
+          arr.forEach(function (p) { p.region_per_10k = p.region_per_10k || (n ? s / n : null); });
+        });
+        pick = null; pickObjs.forEach(function (o) { map.geoObjects.remove(o); }); pickObjs = [];
+        drawDistricts(fc, false);
+        var b = bboxOf(fc);
+        if (b) fitBox(b);
+        lastKey = ""; scheduleLoad();
+      });
+  }
+
+  // ---------------- dorixona va shifoxona nuqtalari (ko'rinayotgan hudud; klaster — ObjectManager)
+  function scheduleLoad() { if (NEAR) return; clearTimeout(loadTimer); loadTimer = setTimeout(loadPoints, 280); }
+  function loadPoints() {
+    if (!map || map.getZoom() < 11) return;
+    var b = map.getBounds();   // longlat: [[w, s], [e, n]]
+    var key = [b[0][0], b[0][1], b[1][0], b[1][1]].map(function (x) { return x.toFixed(3); }).join(",");
+    if (key === lastKey) return;
+    lastKey = key;
+    fetch(API + "/api/map/points?bbox=" + key + "&layers=pharmacies,health")
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        var ph = [], hh = [];
+        (d.pharmacies || []).forEach(function (p) {
+          if (phSeen[p.row]) return; phSeen[p.row] = 1;
+          var id = "p" + p.row; phById[id] = p;
+          ph.push({ type: "Feature", id: id, geometry: { type: "Point", coordinates: [p.lon, p.lat] },
+                    properties: { hintContent: p.name }, options: { iconImageHref: ICON[p.precision] || ICON["uy"], zIndex: p.precision === "MFY" ? 300 : 310 } });
+        });
+        (d.health || []).forEach(function (h) {
+          var k = h.lat + "," + h.lon; if (hSeen[k]) return; hSeen[k] = 1;
+          var id = "h" + Object.keys(hSeen).length; hById[id] = h;
+          hh.push({ type: "Feature", id: id, geometry: { type: "Point", coordinates: [h.lon, h.lat] }, properties: { hintContent: h.name || T.k[h.kind] || h.kind } });
+        });
+        if (ph.length) phOM.add({ type: "FeatureCollection", features: ph });
+        if (hh.length) hOM.add({ type: "FeatureCollection", features: hh });
+      })
+      .catch(function () { lastKey = ""; });
+  }
+
+  // ---------------- «Mening yonimda»: foydalanuvchi nuqtasi, 1 km doira, radar va birin-ketin chiqadigan dorixonalar
+  function startNear() {
+    var lat = NEAR.lat, lon = NEAR.lon;
+    pick = { lat: lat, lon: lon, district: null };
+    lastView = { kind: "point", lat: lat, lon: lon };
+    var MeL = ym.templateLayoutFactory.createClass('<div class="nr-c"><div class="nr-me"></div></div>');
+    var ProbeL = ym.templateLayoutFactory.createClass('<div class="nr-probe"></div>');
+    var PtL = ym.templateLayoutFactory.createClass('<div class="nr-c"><div class="nr-pt pop"><div class="nr-dot {{ properties.cls }}"></div></div></div>');
+    var circle = new ym.Circle([[lon, lat], 1000], {}, { fillColor: "#1FA3A3", fillOpacity: 0.06, strokeColor: "#1E4D8C", strokeWidth: 2,
+                                                        strokeStyle: "dash", interactivityModel: "default#transparent", zIndex: 200 });
+    var me = new ym.Placemark([lon, lat], { hintContent: T.me }, { iconLayout: MeL, iconShape: { type: "Circle", coordinates: [0, 0], radius: 12 },
+                                                                  hasBalloon: false, zIndex: 1000 });
+    me.events.add("click", function () { showInfo("<b>" + esc(T.me) + "</b><div class='mut'>" + esc(T.meNote) + "</div>", []); });
+    var probe = new ym.Placemark([lon, lat + 1000 / 111320], {}, { iconLayout: ProbeL, hasBalloon: false, hasHint: false,
+                                                                   interactivityModel: "default#transparent", zIndex: 1 });
+    [circle, me, probe].forEach(function (o) { map.geoObjects.add(o); });
+    window.NovdaNear.run({
+      point: NEAR, still: NEAR.still, api: API, send: send,
+      anchor: function () {
+        var a = document.querySelector(".nr-me"), b = document.querySelector(".nr-probe");
+        if (!a || !b) return null;
+        var ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+        var x = ra.left + ra.width / 2, y = ra.top + ra.height / 2;
+        return { x: x, y: y, r: Math.sqrt((rb.left - x) * (rb.left - x) + (rb.top - y) * (rb.top - y)) };
+      },
+      reveal: function (p, approx) {
+        var cls = { "uy": "uy", "ko'cha": "kc", "MFY": "mfy" }[p.precision] || "uy";
+        var pm = new ym.Placemark([p.lon, p.lat], { cls: cls, hintContent: (p.name || "") + (approx ? " — " + T.approx : "") },
+                                  { iconLayout: PtL, iconShape: { type: "Circle", coordinates: [0, 0], radius: 13 }, hasBalloon: false,
+                                    zIndex: approx ? 440 : 450 });
+        pm.events.add("click", function () { showPharmacy(p); });
+        map.geoObjects.add(pm);
+        nearShown++;
+      }
+    });
+  }
+
+  // ---------------- ilovadan buyruqlar
+  window.novdaReceive = function (msg) {
+    if (!msg || typeof msg !== "object" || !map) return;
+    if (msg.type === "district") loadDistrict(msg.district_id, msg.lat, msg.lon);
+    else if (msg.type === "region") loadRegion(msg.region);
+    else if (msg.type === "payload" && msg.map) showMap(msg.map);
+    else if (msg.type === "recenter" && pick) { userMoved = false; flyToPoint(pick.lat, pick.lon); }
+  };
+  window.addEventListener("message", function (e) {
+    var d = e.data;
+    if (d && d.novdaIn) window.novdaReceive(d.payload);
+  });
+})();
+</script>
+</body>
+</html>

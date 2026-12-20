@@ -1,0 +1,48 @@
+# --- Maxfiy kalitlar (hech qachon git'ga tushmasin) ---
+.env
+.env.*
+!.env.example
+
+# --- Python ---
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+
+# --- Server ma'lumotlari ---
+# Tayyor baza (backend/data/novda.duckdb, ~12 MB, geokodlangan nuqtalar bilan) repo'da.
+# Xom yuklamalar (raw), kesh (Nominatim, xarita plitkalari, kreditlar), loglar va
+# server yaratadigan pasport nusxalari git'ga tushmaydi.
+backend/data/raw/
+backend/data/cache/
+backend/data/*.duckdb.wal
+backend/data/*.duckdb.tmp
+backend/data/logs/
+backend/data/reports/
+backend/data/passport_docs/
+*.sqlite
+*.sqlite-journal
+
+# --- Node / Expo ---
+node_modules/
+app/.expo/
+app/dist/
+app/web-build/
+app/expo-env.d.ts
+*.tsbuildinfo
+
+# --- OS / IDE ---
+.DS_Store
+Thumbs.db
+*.log
+.claude/
+.vscode/
+.idea/
+
+# --- Maxfiy fayllar (kalit, sertifikat) ---
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore

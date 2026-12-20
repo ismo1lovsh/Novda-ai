@@ -1,0 +1,24 @@
+/* «Mening yonimda»: radar, foydalanuvchi nuqtasi va birin-ketin chiqadigan dorixonalar (uchala xarita uchun) */
+.nr-radar { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 6;
+            transition: opacity .35s ease; }
+.nr-c { transform: translate(-50%, -50%); }
+.nr-me { position: relative; width: 18px; height: 18px; border-radius: 50%; box-sizing: border-box; background: #1E4D8C;
+         border: 3px solid #fff; box-shadow: 0 0 0 1px rgba(20,30,50,.3), 0 1px 4px rgba(0,0,0,.3); cursor: pointer; }
+.nr-me::after { content: ""; position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px 0 0 -20px;
+                border-radius: 50%; background: rgba(30,77,140,.18); animation: nrHalo 2.2s ease-out infinite; pointer-events: none; }
+.nr-probe { width: 0; height: 0; }
+.nr-pt { position: relative; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.nr-dot { width: 14px; height: 14px; border-radius: 50%; box-sizing: border-box; }
+.nr-dot.uy { background: #11706F; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(10,40,40,.4); }
+.nr-dot.kc { background: #4FC1BE; border: 2px solid #11706F; }
+.nr-dot.mfy { background: rgba(255,255,255,.92); border: 2px dashed #1FA3A3; }
+.nr-pt.pop .nr-dot { animation: nrPop .45s cubic-bezier(.2, 1.6, .4, 1) both; }
+.nr-pt.pop::after { content: ""; position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px;
+                    border-radius: 50%; border: 2px solid #1FA3A3; box-sizing: border-box; animation: nrRing .9s ease-out both;
+                    pointer-events: none; }
+@keyframes nrPop { 0% { transform: scale(0); opacity: 0; } 60% { transform: scale(1.4); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes nrRing { 0% { transform: scale(.6); opacity: .9; } 100% { transform: scale(3); opacity: 0; } }
+@keyframes nrHalo { 0% { transform: scale(.4); opacity: .9; } 100% { transform: scale(1.5); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .nr-me::after, .nr-pt.pop .nr-dot, .nr-pt.pop::after { animation: none; }
+}

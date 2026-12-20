@@ -1,0 +1,62 @@
+{
+  "expo": {
+    "name": "Novda AI",
+    "slug": "novda-ai",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "novda",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#FBF8F1",
+        "foregroundImage": "./assets/images/android-icon-foreground.png",
+        "backgroundImage": "./assets/images/android-icon-background.png",
+        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "output": "single",
+      "favicon": "./assets/images/favicon.png",
+      "name": "Novda AI",
+      "shortName": "Novda",
+      "themeColor": "#1E4D8C",
+      "backgroundColor": "#FBF8F1"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#FBF8F1",
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 96
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Novda AI savolingizni ovoz bilan qabul qilish uchun mikrofondan foydalanadi."
+        }
+      ],
+      "expo-localization",
+      "expo-sharing",
+      "expo-asset",
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Novda AI siz turgan joy atrofidagi dorixonalarni topish uchun joylashuvingizdan bir marta foydalanadi. Joylashuv saqlanmaydi."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}
